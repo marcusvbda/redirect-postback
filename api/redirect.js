@@ -1,3 +1,19 @@
+// api/redirect.js
+export const config = {
+    api: {
+        bodyParser: false, // Desliga o parser padrão do Next.js
+    },
+};
+
+async function getRawBody(req) {
+    return new Promise((resolve, reject) => {
+        let data = [];
+        req.on("data", chunk => data.push(chunk));
+        req.on("end", () => resolve(Buffer.concat(data)));
+        req.on("error", err => reject(err));
+    });
+}
+
 export default async function handler(req, res) {
     try {
         const { redirectTo, ...query } = req.query;
@@ -11,17 +27,17 @@ export default async function handler(req, res) {
             url.searchParams.set(key, value);
         }
 
-        const urlRedirect = url.toString();
-        const payload = {
+        const rawBody =
+            ["GET", "HEAD"].includes(req.method) ? undefined : await getRawBody(req);
+
+        const response = await fetch(url.toString(), {
             method: req.method,
             headers: {
                 ...req.headers,
                 host: url.host,
             },
-            body: ["GET", "HEAD"].includes(req.method) ? undefined : req.body,
-        };
-        console.log(urlRedirect, payload)
-        const response = await fetch(urlRedirect, payload);
+            body: rawBody,
+        });
 
         res.status(response.status);
         response.headers.forEach((value, key) => {
@@ -33,6 +49,7 @@ export default async function handler(req, res) {
         const buffer = Buffer.from(await response.arrayBuffer());
         res.send(buffer);
     } catch (error) {
+        console.error(error);
         res.status(500).json({ error: error.message });
     }
 }

@@ -1,7 +1,7 @@
 // api/redirect.js
 export const config = {
     api: {
-        bodyParser: false, // Desliga o parser padrão do Next.js
+        bodyParser: false,
     },
 };
 
@@ -30,12 +30,16 @@ export default async function handler(req, res) {
         const rawBody =
             ["GET", "HEAD"].includes(req.method) ? undefined : await getRawBody(req);
 
+        // Copiar headers do request original e filtrar os proibidos
+        const headers = { ...req.headers };
+        delete headers["host"];
+        delete headers["expect"];
+        delete headers["connection"];
+        delete headers["content-length"]; // será recalculado automaticamente pelo fetch
+
         const response = await fetch(url.toString(), {
             method: req.method,
-            headers: {
-                ...req.headers,
-                host: url.host,
-            },
+            headers,
             body: rawBody,
         });
 
